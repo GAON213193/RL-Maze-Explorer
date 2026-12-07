@@ -1,25 +1,25 @@
 {
-  "total_steps": 1852288,
-  "episodes": 195,
+  "total_steps": 1862400,
+  "episodes": 218,
   "stalls": 0,
   "action_counts": [
-    35974,
-    8222,
-    6200,
-    164
+    42666,
+    9396,
+    8413,
+    197
   ],
   "scenarios": {
     "navigation": {
-      "episodes": 131,
+      "episodes": 151,
       "successes": 10,
-      "returns": 21,
-      "episodes_with_charge": 16,
-      "charged_after_return": 16,
+      "returns": 28,
+      "episodes_with_charge": 21,
+      "charged_after_return": 21,
       "success_after_charge": 1,
-      "charges": 153
+      "charges": 191
     },
     "return_practice": {
-      "episodes": 64,
+      "episodes": 67,
       "successes": 0,
       "returns": 1,
       "episodes_with_charge": 1,
@@ -28,11 +28,11 @@
       "charges": 6
     }
   },
-  "mean_unique_cells": 69.56410256410257,
-  "mean_forward_moves": 179.71794871794873,
+  "mean_unique_cells": 72.1559633027523,
+  "mean_forward_moves": 194.36238532110093,
   "successes": 10,
-  "battery_depletions": 183,
-  "mean_turns": 253.52820512820512,
-  "success_rate": 0.05128205128205128,
+  "battery_depletions": 205,
+  "mean_turns": 278.58715596330273,
+  "success_rate": 0.045871559633027525,
   "recent_100_success_rate": 0.04
 }
