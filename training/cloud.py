@@ -12,7 +12,7 @@ import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
 REPO = 'GAON213193/RL-Maze-Explorer'
-BRANCH = 'codex/robot-environment-foundation'
+BRANCH = 'codex/full-map-v5'
 MODEL_BRANCH = 'models'
 PREFIX = 'ppo-run-'
 
@@ -94,6 +94,30 @@ def index_checkpoint(bundle, tag):
                   source_release=f'https://github.com/{REPO}/releases/tag/{tag}',
                   files_sha256={name: hashlib.sha256(data).hexdigest() for name, data in files.items()})
     manifest['runs'] = [r for r in manifest['runs'] if r['run'] != tag] + [record]
+    if any(len(data) > 4_000_000 for data in files.values()):
+        # Git transport avoids the REST JSON blob request size limit.
+        latest = read_json('latest.json', {})
+        def stamp(run):
+            match = re.search(r'(\d{8}-\d{6})', run)
+            return match.group(1) if match else ''
+        with tempfile.TemporaryDirectory(prefix='ppo-git-index-') as folder:
+            def git(*args):
+                subprocess.run(['git', *args], cwd=folder, check=True, timeout=600)
+            git('-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential', 'clone', '--depth', '1', '--single-branch', '--branch', MODEL_BRANCH, f'https://github.com/{REPO}.git', '.')
+            if subprocess.check_output(['git','rev-parse','HEAD'], cwd=folder, text=True).strip() != head:
+                raise RuntimeError('Models branch changed; retry synchronization')
+            root = Path(folder)
+            dest = root / 'checkpoints' / tag
+            dest.mkdir(parents=True, exist_ok=True)
+            for name, data in files.items():
+                (dest / name).write_bytes(data)
+            (root / 'manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
+            if stamp(tag) >= stamp(latest.get('run', '')):
+                (root / 'latest.json').write_text(json.dumps(dict(run=tag, total_steps=step, path=f'checkpoints/{tag}', source_release=record['source_release']), indent=2), encoding='utf-8')
+            git('add', '--', 'checkpoints', 'manifest.json', 'latest.json')
+            git('-c', 'user.name=PPO training', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', 'commit', '-m', f'Index {tag} at {step} steps')
+            git('-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential', 'push', 'origin', f'HEAD:refs/heads/{MODEL_BRANCH}')
+        return
     changes = []
     for name, data in files.items():
         blob = api_json(f'{endpoint}/git/blobs',
