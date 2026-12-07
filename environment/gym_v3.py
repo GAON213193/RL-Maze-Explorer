@@ -95,7 +95,11 @@ class RangeChargeEnv(ExplorationEnv):
         return encoded
 
     def _known_return(self):
-        key = (tuple(map(tuple,self.robot.memory)), self.robot.position, self.robot.direction)
+        key = (self.robot.position, self.robot.direction)
+        signature = tuple(map(tuple,self.robot.memory))
+        if signature != getattr(self, '_memory_signature', None):
+            self._return_cache.clear()
+            self._memory_signature = signature
         if key in self._return_cache: return self._return_cache[key]
         try:
             result = energy_route(KnownMap(self.robot.memory), self.robot.position, self.robot.direction, self.robot.maze.start)
@@ -170,7 +174,7 @@ class RangeChargeEnv(ExplorationEnv):
                 if action == LEFT: end_direction = (end_direction-1)%4
                 elif action == RIGHT: end_direction = (end_direction+1)%4
             after_charge, _ = energy_route(robot.maze, robot.maze.start, end_direction, robot.maze.goal)
-            if energy < goal_cost and energy < robot.capacity_units and after_charge <= robot.capacity_units:
+            if energy < goal_cost and energy < robot.capacity_units :
                 robot.energy_units = energy
                 # Warm-up walk is context, not scored episode time/actions.
                 robot.turns = robot.collisions = robot.charges = 0
@@ -200,7 +204,10 @@ class RangeChargeEnv(ExplorationEnv):
             cost_after, _ = self._known_return()
             reward += 0.02 * float(np.clip(cost_before-cost_after, -2, 2))
         if self.robot.charges and len(self.visited) > visited_before:
-            reward += 0.03
+            reward += 0.05
+        # Reward sensor discoveries only once; no oracle route to the exit.
+        if self.robot.position != before and len(self.visited) == visited_before and not low_before:
+            reward -= 0.005
         if self.robot.position != before:
             if self.robot.charges > 0: self.moves_after_charge += 1
             if at_station and self.left_station: self.returned = True
