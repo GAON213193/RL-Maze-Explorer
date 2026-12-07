@@ -99,3 +99,13 @@ class FullMapRobotEnv(RangeRobotEnv):
                 if self.memory[y][x] == UNKNOWN:
                     self.memory[y][x] = value
         return new
+
+
+class ExplorationRobotV6(RangeRobotEnv):
+    """Sensor-only memory; capacity based on maze size, not hidden exit."""
+    def reset(self, seed=None, maze=None, direction=None):
+        super().reset(seed=seed, maze=maze, direction=direction)
+        # Fixed size-based budget in half units, independent of secret exit.
+        self.capacity_units = max(20, 3 * self.maze.size)
+        self.energy_units = self.capacity_units
+        return self.observation()
