@@ -1,0 +1,95 @@
+name: PPO V5 recover and finish 400k
+on:
+  push:
+    branches: [codex/full-map-v5]
+    paths: [.github/workflows/resume-full-map-v5.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: ppo-cloud-training
+  cancel-in-progress: false
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/full-map-v5
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-rl.txt
+          python -m pip check
+      - name: Verify GitHub write access
+        run: python -c 'from training.cloud import check_access; check_access()'
+      - name: Smoke test improved environment
+        run: |
+          python - <<'PY'
+          from environment.gym_v3 import RangeChargeEnv
+          from environment.robot import Config
+          e = RangeChargeEnv(Config(size=31, charge_turns=2, charge_threshold=0.5, max_turns=3844))
+          for scenario in ('navigation', 'return_practice'):
+              obs, info = e.reset(seed=42, options={'scenario':scenario})
+              assert e.observation_space.contains(obs)
+              for i in range(100):
+                  obs, reward, done, truncated, info = e.step(int(e.action_space.sample()))
+                  assert e.observation_space.contains(obs)
+                  if done or truncated: break
+          PY
+      - name: Restore existing model and train
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download 47759200541 --repo GAON213193/RL-Maze-Explorer --name ppo-training-results --dir recovered
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from stable_baselines3 import PPO
+          from training.policy import ChargeMaskedPolicy
+          from training.cloud import make_bundle, publish
+          from environment.gym_v3 import RangeChargeEnv
+          from environment.robot import Config
+          paths = list(Path('recovered').rglob('model.zip'))
+          assert len(paths) == 1, paths
+          p = paths[0].parent
+          config = json.loads((p/'config.json').read_text())
+          model = PPO.load(p/'model.zip', device='cpu', custom_objects={'policy_class': ChargeMaskedPolicy})
+          assert model.num_timesteps == 2102016
+          env = RangeChargeEnv(Config(**config['environment']))
+          assert model.observation_space == env.observation_space
+          obs, _ = env.reset(seed=42)
+          action, _ = model.predict(obs)
+          env.step(int(action))
+          publish(make_bundle(p, model.num_timesteps), config['cloud_tag'])
+          print('Recovered and indexed', model.num_timesteps)
+          Path('resume-path.txt').write_text(str(p))
+          PY
+          resume=$(cat resume-path.txt)
+          for i in $(seq 1 4); do
+            python -m training.train --cloud --resume "$resume" --size 31 --steps 100000 --save-every 10000 --device cpu --output "runs/cloud-$i"
+            resume="runs/cloud-$i"
+          done
+      - name: Preserve local results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ppo-training-results
+          path: |
+            runs/cloud-*/summary.json
+            runs/cloud-*/metrics.json
+            runs/cloud-*/training_summary.txt
+            runs/cloud-*/episodes.csv
+            runs/cloud-*/model.zip
+            runs/cloud-*/config.json
+          if-no-files-found: ignore
+          retention-days: 14
