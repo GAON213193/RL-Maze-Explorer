@@ -105,8 +105,23 @@ class ExplorationRobotV6(RangeRobotEnv):
     """Sensor-only memory; capacity based on maze size, not hidden exit."""
     def reset(self, seed=None, maze=None, direction=None):
         super().reset(seed=seed, maze=maze, direction=direction)
-        # Budget from size alone: 150% of a nominal 2*size round trip
-        # in energy units, converted to half units. No hidden goal signal.
-        self.capacity_units = 6 * self.maze.size
+        # Bound the round trip to any potential boundary exit using only
+        # interior topology, not the actual exit identity.
+        from .gym_v3 import energy_route
+        import math
+        n = self.maze.size
+        costs = []
+        for y in range(1,n-1):
+            for x in range(1,n-1):
+                if x not in (1,n-2) and y not in (1,n-2): continue
+                if not self.maze.is_open((x,y)): continue
+                out, actions = energy_route(self.maze, self.maze.start, self.direction, (x,y))
+                d = self.direction
+                for a in actions:
+                    if a == 1: d = (d-1)%4
+                    elif a == 2: d = (d+1)%4
+                back, _ = energy_route(self.maze, (x,y), d, self.maze.start)
+                costs.append(out+back+8)
+        self.capacity_units = max(20, math.ceil(1.5*max(costs, default=20)))
         self.energy_units = self.capacity_units
         return self.observation()
