@@ -13,7 +13,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.env_checker import check_env
 from stable_baselines3.common.monitor import Monitor
 from .profiles import make_env
-from .policy import ChargeMaskedPolicy
+from .policy import ChargeMaskedPolicy, SensorMapExtractor
 from environment.gym_v3 import PROFILE
 from dataclasses import replace
 from environment.robot import Config
@@ -45,14 +45,14 @@ def main():
         check_access()
         sync_pending()
         if args.auto_resume:
-            args.resume = download_latest(prefix="ppo-v3-")
+            args.resume = download_latest(prefix="ppo-v6-")
     if args.steps < 1 or args.threads < 1:
         p.error('steps and threads must be positive')
     if args.device == 'cuda' and not torch.cuda.is_available():
         p.error('CUDA is unavailable; use --device cpu or install CUDA-enabled PyTorch')
     torch.set_num_threads(args.threads)
     saved = json.loads((args.resume / 'config.json').read_text()) if args.resume else None
-    if saved and saved.get('profile') != PROFILE:
+    if saved and saved.get('profile') not in (PROFILE, 'range-charge-v3'):
         p.error('Earlier checkpoints are archived and cannot resume under v3 observations. Start a new model.')
     size = args.size or (saved['environment']['size'] if saved else 64)
     max_turns = args.max_turns or (saved['environment']['max_turns'] if saved and args.size is None else max(196, 4*size*size))
@@ -69,11 +69,11 @@ def main():
     env = Monitor(env, str(output / 'monitor.csv'), info_keywords=('is_success', 'turns'))
     model = PPO(ChargeMaskedPolicy, env, n_steps=128, batch_size=64,
                                      n_epochs=4, learning_rate=3e-4, ent_coef=0.02,
-                                     policy_kwargs=dict(net_arch=dict(pi=[128, 128], vf=[128, 128])),
+                                     policy_kwargs=dict(features_extractor_class=SensorMapExtractor, net_arch=dict(pi=[128, 128], vf=[128, 128])),
                                      seed=args.seed, device=args.device, verbose=1)
     if args.resume:
         old = PPO.load(args.resume / 'model.zip', device=args.device, custom_objects={'policy_class': ChargeMaskedPolicy})
-        if old.observation_space == model.observation_space:
+        if saved.get('profile') == PROFILE and old.observation_space == model.observation_space:
             model = PPO.load(args.resume / 'model.zip', env=env, device=args.device, custom_objects={'policy_class': ChargeMaskedPolicy})
         else:
             source = old.policy.state_dict()
@@ -84,16 +84,16 @@ def main():
                     target[key] = value
                 elif key in ('mlp_extractor.policy_net.0.weight', 'mlp_extractor.value_net.0.weight'):
                     # Dict keys are sorted: local, map, state. Preserve local/state columns.
-                    if value.shape[1] != 583: raise ValueError('Unexpected legacy input size')
+                    if value.shape[1] not in (583, 21063): raise ValueError('Unexpected legacy input size')
                     target[key].zero_()
                     target[key][:,:567] = value[:,:567]
                     target[key][:,-16:] = value[:,-16:]
             model.policy.load_state_dict(target)
             model.num_timesteps = old.num_timesteps
             print('Migrated legacy policy weights; new map columns initialized to zero.')
-    cloud_tag = 'ppo-v3-' + datetime.now().strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8] if args.cloud else None
+    cloud_tag = 'ppo-v6-' + datetime.now().strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8] if args.cloud else None
     (output / 'config.json').write_text(json.dumps({'environment': asdict(config),
-        'reward_rule': 'full-map-v5-post-charge-exploration', 'map_rule': 'public-topology-hidden-exit-v5', 'battery_rule': '1.5-max-public-roundtrip',
+        'reward_rule': 'sensor-map-v6', 'map_rule': 'sensor-only-cnn', 'battery_rule': '1.5-nominal-size-roundtrip',
         'action_rule': 'charge-mask-at-most-50-v1', 'profile': PROFILE, 'lesson_probability': lesson_probability, 'cloud_tag': cloud_tag, 'seed': args.seed, 'requested_steps': args.steps, 'device': str(model.device),
         'resume': str(args.resume) if args.resume else None}, indent=2), encoding='utf-8')
     callback = Checkpoints(output, args.save_every, args.model_path, cloud_tag, args.stop_file)
