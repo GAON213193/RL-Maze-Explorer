@@ -69,6 +69,7 @@ class RangeChargeEnv(ExplorationEnv):
         self.left_station = False
         self.moves_after_charge = 0
         self.recent_headings = deque(maxlen=REVISIT_WINDOW)
+        self._return_cache = {}
 
     def _encode(self, obs):
         encoded = super()._encode(obs)
@@ -92,13 +93,18 @@ class RangeChargeEnv(ExplorationEnv):
         return encoded
 
     def _known_return(self):
+        key = (id(self.robot.maze), self.robot.position, self.robot.direction)
+        if key in self._return_cache: return self._return_cache[key]
         try:
-            return energy_route(KnownMap(self.robot.memory), self.robot.position, self.robot.direction, self.robot.maze.start)
+            result = energy_route(KnownMap(self.robot.memory), self.robot.position, self.robot.direction, self.robot.maze.start)
+            self._return_cache[key] = result
+            return result
         except ValueError:
             return self.robot.capacity_units, []
 
     def reset(self, *, seed=None, options=None):
         # Parent seeds Gymnasium and clears episode memory.
+        self._return_cache.clear()
         super().reset(seed=seed)
         choice = (options or {}).get('scenario')
         if choice not in (None, 'navigation', 'return_practice'):
@@ -107,6 +113,7 @@ class RangeChargeEnv(ExplorationEnv):
         self.scenario = 'navigation'
         if practice and self._prepare_return():
             self.scenario = 'return_practice'
+        self._return_cache.clear()
         self.visited = set(self.robot.trajectory)
         self.no_move = self.turn_streak = self.forward_moves = 0
         self.left_station = self.robot.position != self.robot.maze.start
