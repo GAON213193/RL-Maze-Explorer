@@ -23,18 +23,18 @@ if errorlevel 1 (
  exit /b 1
 )
 echo Maze size: %MAZE_SIZE%x%MAZE_SIZE%
-echo [1] Use latest v3 GitHub model weights (or start new if none exists)
-echo [2] Start a NEW independent v3 model (%MAZE_SIZE%x%MAZE_SIZE%)
-echo [3] Continue v3 at a different maze size (after evaluation)
+echo [1] Use latest v6 GitHub model weights (or start new if none exists)
+echo [2] Start a NEW independent v6 model (%MAZE_SIZE%x%MAZE_SIZE%)
+echo [3] Continue v6 at a different maze size (after evaluation)
 echo Models upload to GAON213193/RL-Maze-Explorer Releases.
 echo This PC performs the training. Local backups stay in runs.
 choice /c 123 /n /m "Choose 1, 2 or 3: "
 if errorlevel 3 goto stage
 if errorlevel 2 goto new
-".venv\Scripts\python.exe" -m training.train --cloud --auto-resume --size %MAZE_SIZE% --steps 100000 --save-every 10000 --model-path ppo_v3_model.zip
+".venv\Scripts\python.exe" -m training.train --cloud --auto-resume --size %MAZE_SIZE% --steps 100000 --save-every 10000 --model-path ppo_v6_model.zip
 goto done
 :new
-".venv\Scripts\python.exe" -m training.train --cloud --size %MAZE_SIZE% --steps 100000 --save-every 10000 --model-path ppo_v3_model.zip
+".venv\Scripts\python.exe" -m training.train --cloud --size %MAZE_SIZE% --steps 100000 --save-every 10000 --model-path ppo_v6_model.zip
 goto done
 :stage
 echo [1] 7x7  [2] 15x15  [3] 31x31  [4] 64x64
@@ -43,7 +43,7 @@ set "MAZE_SIZE=7"
 if errorlevel 2 set "MAZE_SIZE=15"
 if errorlevel 3 set "MAZE_SIZE=31"
 if errorlevel 4 set "MAZE_SIZE=64"
-".venv\Scripts\python.exe" -m training.train --cloud --auto-resume --size %MAZE_SIZE% --steps 100000 --save-every 10000 --model-path ppo_v3_model.zip
+".venv\Scripts\python.exe" -m training.train --cloud --auto-resume --size %MAZE_SIZE% --steps 100000 --save-every 10000 --model-path ppo_v6_model.zip
 :done
 
 set "TRAIN_EXIT=%ERRORLEVEL%"
