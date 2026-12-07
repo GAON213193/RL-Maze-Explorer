@@ -1,3 +1,5 @@
+> **개발 중단 (2026-12-07)**: 웹/EXE 학습은 폐기되었습니다. 현재 지원하는 실행 방식은 [Windows BAT 학습](https://github.com/GAON213193/RL-Maze-Explorer/tree/codex/robot-environment-foundation)입니다. 아래는 과거 기록입니다.
+
 # RL Maze Explorer 웹 학습
 
 최신 Chrome 또는 Edge에서 `index.html`을 엽니다. GitHub에서 직접 내려받으려면 이 브랜치의 **Code → Download ZIP**을 누른 뒤 압축을 풉니다. HTTPS 정적 호스팅에서도 같은 파일을 사용할 수 있습니다. 모델 계산은 페이지를 연 PC의 브라우저에서 수행합니다.
