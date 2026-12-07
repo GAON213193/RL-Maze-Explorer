@@ -22,7 +22,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('--practice', action='store_true', help='Show return-and-charge practice starts')
     p.add_argument('--local', action='store_true', help='Use root local backup instead of GitHub')
-    p.add_argument('--model', type=Path, default=Path('ppo_v3_model.zip'))
+    p.add_argument('--model', type=Path, default=Path('ppo_v6_model.zip'))
     p.add_argument('--seed', type=int, default=12345)
     p.add_argument('--headless', type=int, default=0, help='Run this many actions without a window')
     args = p.parse_args()
@@ -30,7 +30,7 @@ def main():
     if args.local:
         model_path, config_path = args.model, args.model.with_suffix('.json')
     else:
-        folder = download_latest(prefix='ppo-v3-')
+        folder = download_latest(prefix='ppo-v6-')
         if folder is None:
             raise SystemExit('No GitHub checkpoint yet. Train first, or use --local.')
         model_path, config_path = folder/'model.zip', folder/'config.json'
