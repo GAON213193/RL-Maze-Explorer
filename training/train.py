@@ -45,7 +45,7 @@ def main():
         check_access()
         sync_pending()
         if args.auto_resume:
-            args.resume = download_latest(prefix="ppo-v6-")
+            args.resume = download_latest(prefix="ppo-v6-") or download_latest(prefix="ppo-v3-")
     if args.steps < 1 or args.threads < 1:
         p.error('steps and threads must be positive')
     if args.device == 'cuda' and not torch.cuda.is_available():
@@ -93,7 +93,7 @@ def main():
             print('Migrated legacy policy weights; new map columns initialized to zero.')
     cloud_tag = 'ppo-v6-' + datetime.now().strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8] if args.cloud else None
     (output / 'config.json').write_text(json.dumps({'environment': asdict(config),
-        'reward_rule': 'sensor-map-v6', 'map_rule': 'sensor-only-cnn', 'battery_rule': '1.5-nominal-size-roundtrip',
+        'reward_rule': 'sensor-map-v6', 'map_rule': 'sensor-only-cnn', 'battery_rule': '1.5-max-potential-boundary-roundtrip',
         'action_rule': 'charge-mask-at-most-50-v1', 'profile': PROFILE, 'lesson_probability': lesson_probability, 'cloud_tag': cloud_tag, 'seed': args.seed, 'requested_steps': args.steps, 'device': str(model.device),
         'resume': str(args.resume) if args.resume else None}, indent=2), encoding='utf-8')
     callback = Checkpoints(output, args.save_every, args.model_path, cloud_tag, args.stop_file)
