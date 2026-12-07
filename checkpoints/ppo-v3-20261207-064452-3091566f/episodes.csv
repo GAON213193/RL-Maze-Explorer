@@ -140,3 +140,17 @@ total_steps,reason,turns,success,battery_depleted,unique_cells,forward_moves,sce
 2372549,insufficient_energy,11,0,1,13,9,return_practice,0,False,False,False,0
 2372603,success,54,1,0,42,41,navigation,0,False,False,False,0
 2372619,battery_depleted,16,0,1,15,9,return_practice,0,False,False,False,0
+2373485,battery_depleted,867,0,1,61,292,return_practice,1,False,False,False,292
+2373502,insufficient_energy,17,0,1,11,8,return_practice,0,False,False,False,0
+2373815,success,313,1,0,44,114,navigation,0,False,False,False,0
+2373826,insufficient_energy,11,0,1,11,8,return_practice,0,False,False,False,0
+2373843,insufficient_energy,17,0,1,10,8,return_practice,0,False,False,False,0
+2374410,stalled,567,0,0,133,195,navigation,0,False,False,False,0
+2375180,insufficient_energy,770,0,1,62,446,navigation,0,True,False,False,0
+2375837,insufficient_energy,657,0,1,154,258,navigation,0,False,False,False,0
+2376860,battery_depleted,1023,0,1,110,470,navigation,0,False,False,False,0
+2376874,battery_depleted,14,0,1,16,10,return_practice,0,False,False,False,0
+2376878,battery_depleted,4,0,1,7,4,return_practice,0,False,False,False,0
+2378102,success,1225,1,0,132,728,navigation,1,True,True,True,372
+2380267,insufficient_energy,2167,0,1,84,1112,navigation,2,True,True,False,768
+2381343,battery_depleted,1076,0,1,101,557,navigation,0,False,False,False,0
