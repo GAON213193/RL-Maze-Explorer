@@ -1,0 +1,266 @@
+name: V6 fresh curriculum 6M
+on:
+  push:
+    branches: [codex/final-v6]
+    paths: [.github/workflows/train-final-v6.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ppo-cloud-training
+  cancel-in-progress: false
+jobs:
+  stage1:
+    name: Stage 1 - 15x15 - 1M
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/final-v6
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-rl.txt
+          python -m pip check
+      - name: Train stage
+        run: |
+          set -euo pipefail
+          python -c 'from training.cloud import check_access; check_access()'
+          resume=()
+          python -m training.train --cloud "${resume[@]}" --size 15 --steps 1000000 --save-every 100000 --device cpu --output runs/stage1
+      - name: Preserve stage results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v6-stage1
+          path: runs/stage1/
+          if-no-files-found: ignore
+          retention-days: 14
+  stage2:
+    name: Stage 2 - 31x31 - 1M
+    needs: stage1
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/final-v6
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-rl.txt
+          python -m pip check
+      - name: Train stage
+        run: |
+          set -euo pipefail
+          python -c 'from training.cloud import check_access; check_access()'
+          python - <<'PY'
+          from training.cloud import download_latest
+          from stable_baselines3 import PPO
+          from pathlib import Path
+          p = download_latest('ppo-v6-')
+          assert p is not None
+          assert PPO.load(p/'model.zip',device='cpu').num_timesteps == 1000064
+          Path('resume-path.txt').write_text(str(p))
+          PY
+          resume=(--resume "$(cat resume-path.txt)")
+          python -m training.train --cloud "${resume[@]}" --size 31 --steps 1000000 --save-every 100000 --device cpu --output runs/stage2
+      - name: Preserve stage results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v6-stage2
+          path: runs/stage2/
+          if-no-files-found: ignore
+          retention-days: 14
+  stage3:
+    name: Stage 3 - 31x31 - 1M
+    needs: stage2
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/final-v6
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-rl.txt
+          python -m pip check
+      - name: Train stage
+        run: |
+          set -euo pipefail
+          python -c 'from training.cloud import check_access; check_access()'
+          python - <<'PY'
+          from training.cloud import download_latest
+          from stable_baselines3 import PPO
+          from pathlib import Path
+          p = download_latest('ppo-v6-')
+          assert p is not None
+          assert PPO.load(p/'model.zip',device='cpu').num_timesteps == 2000128
+          Path('resume-path.txt').write_text(str(p))
+          PY
+          resume=(--resume "$(cat resume-path.txt)")
+          python -m training.train --cloud "${resume[@]}" --size 31 --steps 1000000 --save-every 100000 --device cpu --output runs/stage3
+      - name: Preserve stage results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v6-stage3
+          path: runs/stage3/
+          if-no-files-found: ignore
+          retention-days: 14
+  stage4:
+    name: Stage 4 - 63x63 - 1M
+    needs: stage3
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/final-v6
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-rl.txt
+          python -m pip check
+      - name: Train stage
+        run: |
+          set -euo pipefail
+          python -c 'from training.cloud import check_access; check_access()'
+          python - <<'PY'
+          from training.cloud import download_latest
+          from stable_baselines3 import PPO
+          from pathlib import Path
+          p = download_latest('ppo-v6-')
+          assert p is not None
+          assert PPO.load(p/'model.zip',device='cpu').num_timesteps == 3000192
+          Path('resume-path.txt').write_text(str(p))
+          PY
+          resume=(--resume "$(cat resume-path.txt)")
+          python -m training.train --cloud "${resume[@]}" --size 63 --steps 1000000 --save-every 100000 --device cpu --output runs/stage4
+      - name: Preserve stage results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v6-stage4
+          path: runs/stage4/
+          if-no-files-found: ignore
+          retention-days: 14
+  stage5:
+    name: Stage 5 - 63x63 - 1M
+    needs: stage4
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/final-v6
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-rl.txt
+          python -m pip check
+      - name: Train stage
+        run: |
+          set -euo pipefail
+          python -c 'from training.cloud import check_access; check_access()'
+          python - <<'PY'
+          from training.cloud import download_latest
+          from stable_baselines3 import PPO
+          from pathlib import Path
+          p = download_latest('ppo-v6-')
+          assert p is not None
+          assert PPO.load(p/'model.zip',device='cpu').num_timesteps == 4000256
+          Path('resume-path.txt').write_text(str(p))
+          PY
+          resume=(--resume "$(cat resume-path.txt)")
+          python -m training.train --cloud "${resume[@]}" --size 63 --steps 1000000 --save-every 100000 --device cpu --output runs/stage5
+      - name: Preserve stage results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v6-stage5
+          path: runs/stage5/
+          if-no-files-found: ignore
+          retention-days: 14
+  stage6:
+    name: Stage 6 - 63x63 - 1M
+    needs: stage5
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/final-v6
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-rl.txt
+          python -m pip check
+      - name: Train stage
+        run: |
+          set -euo pipefail
+          python -c 'from training.cloud import check_access; check_access()'
+          python - <<'PY'
+          from training.cloud import download_latest
+          from stable_baselines3 import PPO
+          from pathlib import Path
+          p = download_latest('ppo-v6-')
+          assert p is not None
+          assert PPO.load(p/'model.zip',device='cpu').num_timesteps == 5000320
+          Path('resume-path.txt').write_text(str(p))
+          PY
+          resume=(--resume "$(cat resume-path.txt)")
+          python -m training.train --cloud "${resume[@]}" --size 63 --steps 1000000 --save-every 100000 --device cpu --output runs/stage6
+      - name: Preserve stage results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v6-stage6
+          path: runs/stage6/
+          if-no-files-found: ignore
+          retention-days: 14
