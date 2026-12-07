@@ -1,0 +1,2 @@
+﻿total_steps,episodes,successes,success_rate,recent_100_success_rate,battery_depletions,stalls,mean_turns,navigation_episodes,navigation_success_rate,navigation_charged_episodes,navigation_success_after_charge,return_practice_episodes,return_practice_success_rate,return_practice_charged_episodes,return_practice_success_after_charge
+1011072,218,56,0.25688073394495414,0.23,162,0,46.28440366972477,153,0.3660130718954248,2,0,65,0.0,0,0
