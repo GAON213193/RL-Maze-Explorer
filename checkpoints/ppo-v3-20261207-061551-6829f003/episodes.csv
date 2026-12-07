@@ -16,3 +16,13 @@ total_steps,reason,turns,success,battery_depleted,unique_cells,forward_moves,sce
 2109960,battery_depleted,11,0,1,14,10,return_practice,0,False,False,False,0
 2109971,battery_depleted,11,0,1,10,7,return_practice,0,False,False,False,0
 2110707,battery_depleted,736,0,1,141,345,navigation,0,False,False,False,0
+2113128,insufficient_energy,2426,0,1,144,1559,navigation,5,True,True,False,1329
+2113520,battery_depleted,392,0,1,24,88,navigation,0,False,False,False,0
+2113533,insufficient_energy,13,0,1,9,8,return_practice,0,False,False,False,0
+2115495,battery_depleted,1963,0,1,285,1125,navigation,1,True,True,False,625
+2116711,insufficient_energy,1216,0,1,212,549,navigation,0,False,False,False,0
+2116984,battery_depleted,273,0,1,104,175,navigation,0,False,False,False,0
+2118866,insufficient_energy,1883,0,1,106,778,navigation,1,True,True,False,508
+2119786,battery_depleted,920,0,1,39,546,navigation,0,False,False,False,0
+2120843,battery_depleted,1057,0,1,217,503,navigation,0,False,False,False,0
+2122152,battery_depleted,1309,0,1,161,581,navigation,0,False,False,False,0
