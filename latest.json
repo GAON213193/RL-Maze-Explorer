@@ -1,6 +1,6 @@
 {
   "run": "ppo-v6-20261207-073910-50998f27",
-  "total_steps": 200192,
+  "total_steps": 300288,
   "path": "checkpoints/ppo-v6-20261207-073910-50998f27",
   "source_release": "https://github.com/GAON213193/RL-Maze-Explorer/releases/tag/ppo-v6-20261207-073910-50998f27"
 }
