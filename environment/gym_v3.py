@@ -9,10 +9,10 @@ import math
 import numpy as np
 from gymnasium import spaces
 from .gym_v2 import ExplorationEnv
-from .robot_v3 import FullMapRobotEnv
+from .robot_v3 import ExplorationRobotV6
 from .robot import Config, DIRECTIONS, FORWARD, LEFT, RIGHT, CHARGE, OPEN, STATION, GOAL
 
-PROFILE = 'range-charge-v3'
+PROFILE = 'sensor-map-v6'
 
 class KnownMap:
     def __init__(self, memory):
@@ -58,8 +58,8 @@ class RangeChargeEnv(ExplorationEnv):
         if not 0 <= lesson_probability <= 1:
             raise ValueError('lesson_probability must be between 0 and 1')
         super().__init__(config)
-        self.robot = FullMapRobotEnv(config)
-        self.observation_space.spaces['map'] = spaces.Box(0, 1, (64*64*5,), np.float32)
+        self.robot = ExplorationRobotV6(config)
+        self.observation_space.spaces['map'] = spaces.Box(0, 1, (64*64*7,), np.float32)
         if self.config.size > 64: raise ValueError('Full map supports sizes up to 64')
         self.lesson_probability = lesson_probability
         self.observation_space.spaces['state'] = spaces.Box(-1, 1, (16,), np.float32)
@@ -83,17 +83,19 @@ class RangeChargeEnv(ExplorationEnv):
         # Replace saturated capacity feature with return energy slack.
         encoded['state'][9] = np.clip((self.robot.energy_units-cost)/max(1,self.robot.capacity_units), -1, 1)
         n = obs['size']
-        grid = np.zeros((64,64,5), dtype=np.float32)
+        grid = np.zeros((64,64,7), dtype=np.float32)
         grid[:n,:n,0] = np.asarray(obs['memory']) == 1
         grid[:n,:n,1] = np.isin(np.asarray(obs['memory']), [OPEN, STATION, GOAL])
         for x,y in self.visited: grid[y,x,2] = 1
         x,y = obs['position']; grid[y,x,3] = 1
         grid[:n,:n,4] = np.asarray(obs['memory']) == GOAL
+        grid[:n,:n,5] = np.asarray(obs['memory']) == -1
+        sx,sy = obs['start']; grid[sy,sx,6] = 1
         encoded['map'] = grid.reshape(-1)
         return encoded
 
     def _known_return(self):
-        key = (id(self.robot.maze), self.robot.position, self.robot.direction)
+        key = (tuple(map(tuple,self.robot.memory)), self.robot.position, self.robot.direction)
         if key in self._return_cache: return self._return_cache[key]
         try:
             result = energy_route(KnownMap(self.robot.memory), self.robot.position, self.robot.direction, self.robot.maze.start)
@@ -122,6 +124,8 @@ class RangeChargeEnv(ExplorationEnv):
         self.moves_after_charge = 0
         self.recent_headings.clear()
         self.charge_visit_counts = []
+        self.action_trace = []
+        self.return_margin_min = None
         self.last_charge_visits = len(self.visited)
         return self._encode(self.robot.observation()), {'scenario': self.scenario}
 
@@ -157,7 +161,7 @@ class RangeChargeEnv(ExplorationEnv):
         if walked >= 2 and not (robot.terminated or robot.truncated):
             back_cost, back_actions = energy_route(robot.maze, robot.position, robot.direction, robot.maze.start)
             goal_cost, _ = energy_route(robot.maze, robot.position, robot.direction, robot.maze.goal)
-            energy = min(back_cost + 12, goal_cost - 1, robot.capacity_units // 2)  # up to six units spare
+            energy = min(back_cost + int(self.np_random.integers(12, 25)), goal_cost - 1, robot.capacity_units // 2)  # up to six units spare
             if energy <= back_cost:
                 robot.reset(maze=original_maze)
                 return False
@@ -208,7 +212,13 @@ class RangeChargeEnv(ExplorationEnv):
             self.charged_after_return = True
             if charged_before == 0:
                 reward += 1.0
-        info.update(scenario=self.scenario, charges=self.robot.charges,
+        cost_after, _ = self._known_return()
+        margin = self.robot.energy_units-cost_after
+        self.return_margin_min = margin if self.return_margin_min is None else min(self.return_margin_min, margin)
+        self.action_trace.append([int(action), *self.robot.position, self.robot.direction, self.robot.energy_units, cost_after])
+        info.update(action_trace=self.action_trace if terminated or truncated else [],
+                    min_return_margin=self.return_margin_min,
+                    scenario=self.scenario, charges=self.robot.charges,
                     returned_to_station=self.returned,
                     charged_after_return=self.charged_after_return,
                     success_after_charge=info['is_success'] and self.robot.charges > 0,
