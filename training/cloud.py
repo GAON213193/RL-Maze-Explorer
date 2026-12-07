@@ -12,7 +12,7 @@ import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
 REPO = 'GAON213193/RL-Maze-Explorer'
-BRANCH = 'codex/full-map-v5'
+BRANCH = 'codex/final-v6'
 MODEL_BRANCH = 'models'
 PREFIX = 'ppo-run-'
 
