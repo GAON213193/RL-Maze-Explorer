@@ -145,14 +145,14 @@
     },
     {
       "run": "ppo-v3-20261207-044332-ad001523",
-      "checkpoint_steps": 1121280,
+      "checkpoint_steps": 1131392,
       "source_release": "https://github.com/GAON213193/RL-Maze-Explorer/releases/tag/ppo-v3-20261207-044332-ad001523",
       "files_sha256": {
-        "episodes.csv": "dbff8fa2fc50de60992b963edfc9a3dc1d625d4ad0a97ade5926c2a91de0e39e",
-        "metrics.json": "a68b45a11dcbd6ec4cf27ab4e191b32a428873c841c0a4de48300477cbb40a54",
-        "training_history.csv": "44fa1fe7d7552c3fb67e007876ed69407ad6d8b524e8e5cfc9edd71213ac79ff",
-        "training_summary.txt": "3ea66dadcdfc9dc277a9830599947f5c8003ba17f6cca7f900010d48cfbfd03d",
-        "model.zip": "420385b96d19e593ff8b8f4447b33c75f520abde2bd09eb17bb1e6145fb5e1ec",
+        "episodes.csv": "142f28c53dec4de98c04c43d8f342b7833ee9db0555d577595265df33d66d831",
+        "metrics.json": "d318a72f2a1c708044aaadd56db4a330fd748b06fd4f8f42100c85fca6d2c72f",
+        "training_history.csv": "755997d97556b524fa7a76984acc564f4168c76da54907e93edfdb78b56fe5d5",
+        "training_summary.txt": "123a5341819cf25ca5311f6e53b49895c255959ab96da7ca8466d21b289ed12c",
+        "model.zip": "b01381648c82fb952fcf07612583079c62284d562cdabf70399356d2b9f8495d",
         "config.json": "7e7f01b0790a0e7660ae88311d59cab80a1bd3fac14aeef87bbd649d6b7fb852"
       }
     }
