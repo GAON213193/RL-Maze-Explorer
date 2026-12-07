@@ -43,7 +43,7 @@ def evaluate(model, env, episodes=30, seed=10000, deterministic=True):
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--run',type=Path)
-    p.add_argument('--cloud',action='store_true',help='Download latest v3 if run is omitted and upload evaluation reports')
+    p.add_argument('--cloud',action='store_true',help='Download latest v6 if run is omitted and upload evaluation reports')
     p.add_argument('--episodes',type=int,default=30)
     p.add_argument('--seed',type=int,default=10000)
     p.add_argument('--output',type=Path)
@@ -52,8 +52,8 @@ def main():
     args=p.parse_args()
     if args.cloud:
         check_access()
-        if args.run is None: args.run=download_latest(prefix='ppo-v3-')
-    if args.run is None: p.error('Specify --run or provide an available GitHub v3 checkpoint with --cloud')
+        if args.run is None: args.run=download_latest(prefix='ppo-v6-')
+    if args.run is None: p.error('Specify --run or provide an available GitHub v6 checkpoint with --cloud')
     if args.episodes < 1: p.error('episodes must be positive')
     torch.set_num_threads(1)
     config=json.loads((args.run/'config.json').read_text())
