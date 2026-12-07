@@ -10,9 +10,16 @@ import numpy as np
 from gymnasium import spaces
 from .gym_v2 import ExplorationEnv
 from .robot_v3 import RangeRobotEnv
-from .robot import Config, DIRECTIONS, FORWARD, LEFT, RIGHT, CHARGE
+from .robot import Config, DIRECTIONS, FORWARD, LEFT, RIGHT, CHARGE, OPEN, STATION, GOAL
 
 PROFILE = 'range-charge-v3'
+
+class KnownMap:
+    def __init__(self, memory):
+        self.memory = memory
+    def is_open(self, position):
+        x, y = position
+        return 0 <= y < len(self.memory) and 0 <= x < len(self.memory[y]) and self.memory[y][x] in (OPEN, STATION, GOAL)
 REVISIT_WINDOW = 64
 
 
@@ -64,7 +71,21 @@ class RangeChargeEnv(ExplorationEnv):
     def _encode(self, obs):
         encoded = super()._encode(obs)
         encoded['state'] = np.append(encoded['state'], np.float32(obs['forward_range']/(obs['size']-1))).astype(np.float32)
+        # Reuse relative station direction slots for the next known route direction.
+        cost, actions = self._known_return()
+        if actions:
+            turn = actions[0]
+            encoded['state'][11] = 1.0 if turn == FORWARD else 0.0
+            encoded['state'][12] = -1.0 if turn == LEFT else (1.0 if turn == RIGHT else 0.0)
+        # Replace saturated capacity feature with return energy slack.
+        encoded['state'][9] = np.clip((self.robot.energy_units-cost)/max(1,self.robot.capacity_units), -1, 1)
         return encoded
+
+    def _known_return(self):
+        try:
+            return energy_route(KnownMap(self.robot.memory), self.robot.position, self.robot.direction, self.robot.maze.start)
+        except ValueError:
+            return self.robot.capacity_units, []
 
     def reset(self, *, seed=None, options=None):
         # Parent seeds Gymnasium and clears episode memory.
@@ -117,7 +138,10 @@ class RangeChargeEnv(ExplorationEnv):
         if walked >= 2 and not (robot.terminated or robot.truncated):
             back_cost, back_actions = energy_route(robot.maze, robot.position, robot.direction, robot.maze.start)
             goal_cost, _ = energy_route(robot.maze, robot.position, robot.direction, robot.maze.goal)
-            energy = back_cost + 2  # one unit spare after a correct return
+            energy = min(back_cost + 12, goal_cost - 1, robot.capacity_units // 2)  # up to six units spare
+            if energy <= back_cost:
+                robot.reset(maze=original_maze)
+                return False
             end_direction = robot.direction
             for action in back_actions:
                 if action == LEFT: end_direction = (end_direction-1)%4
@@ -136,6 +160,8 @@ class RangeChargeEnv(ExplorationEnv):
     def step(self, action):
         before = self.robot.position
         charged_before = self.robot.charges
+        cost_before, _ = self._known_return()
+        low_before = self.robot.energy_units <= max(self.robot.capacity_units * 0.5, cost_before + 8)
         obs,reward,terminated,truncated,info = super().step(action)
         # Recent repeats remain visible even when a new cell is discovered.
         # Old visits expire so occasional returns need not incur a penalty.
@@ -146,14 +172,17 @@ class RangeChargeEnv(ExplorationEnv):
             if self.recent_headings.count(state) >= 4:
                 reward -= 0.02
         at_station = self.robot.position == self.robot.maze.start
+        if low_before and not charged and not (terminated or truncated):
+            cost_after, _ = self._known_return()
+            reward += 0.02 * float(np.clip(cost_before-cost_after, -2, 2))
         if self.robot.position != before:
             if self.robot.charges > 0: self.moves_after_charge += 1
             if at_station and self.left_station: self.returned = True
             if not at_station: self.left_station = True
         if charged and self.returned:
             self.charged_after_return = True
-            if self.scenario == 'return_practice' and charged_before == 0:
-                reward += 0.5
+            if charged_before == 0:
+                reward += 1.0
         info.update(scenario=self.scenario, charges=self.robot.charges,
                     returned_to_station=self.returned,
                     charged_after_return=self.charged_after_return,
