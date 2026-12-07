@@ -9,7 +9,7 @@ import math
 import numpy as np
 from gymnasium import spaces
 from .gym_v2 import ExplorationEnv
-from .robot_v3 import RangeRobotEnv
+from .robot_v3 import FullMapRobotEnv
 from .robot import Config, DIRECTIONS, FORWARD, LEFT, RIGHT, CHARGE, OPEN, STATION, GOAL
 
 PROFILE = 'range-charge-v3'
@@ -58,7 +58,9 @@ class RangeChargeEnv(ExplorationEnv):
         if not 0 <= lesson_probability <= 1:
             raise ValueError('lesson_probability must be between 0 and 1')
         super().__init__(config)
-        self.robot = RangeRobotEnv(config)
+        self.robot = FullMapRobotEnv(config)
+        self.observation_space.spaces['map'] = spaces.Box(0, 1, (64*64*5,), np.float32)
+        if self.config.size > 64: raise ValueError('Full map supports sizes up to 64')
         self.lesson_probability = lesson_probability
         self.observation_space.spaces['state'] = spaces.Box(-1, 1, (16,), np.float32)
         self.scenario = 'navigation'
@@ -79,6 +81,14 @@ class RangeChargeEnv(ExplorationEnv):
             encoded['state'][12] = -1.0 if turn == LEFT else (1.0 if turn == RIGHT else 0.0)
         # Replace saturated capacity feature with return energy slack.
         encoded['state'][9] = np.clip((self.robot.energy_units-cost)/max(1,self.robot.capacity_units), -1, 1)
+        n = obs['size']
+        grid = np.zeros((64,64,5), dtype=np.float32)
+        grid[:n,:n,0] = np.asarray(obs['memory']) == 1
+        grid[:n,:n,1] = np.isin(np.asarray(obs['memory']), [OPEN, STATION, GOAL])
+        for x,y in self.visited: grid[y,x,2] = 1
+        x,y = obs['position']; grid[y,x,3] = 1
+        grid[:n,:n,4] = np.asarray(obs['memory']) == GOAL
+        encoded['map'] = grid.reshape(-1)
         return encoded
 
     def _known_return(self):
@@ -104,6 +114,8 @@ class RangeChargeEnv(ExplorationEnv):
         self.charged_after_return = False
         self.moves_after_charge = 0
         self.recent_headings.clear()
+        self.charge_visit_counts = []
+        self.last_charge_visits = len(self.visited)
         return self._encode(self.robot.observation()), {'scenario': self.scenario}
 
     def _prepare_return(self):
@@ -161,7 +173,8 @@ class RangeChargeEnv(ExplorationEnv):
         before = self.robot.position
         charged_before = self.robot.charges
         cost_before, _ = self._known_return()
-        low_before = self.robot.energy_units <= max(self.robot.capacity_units * 0.5, cost_before + 8)
+        low_before = self.robot.energy_units <= cost_before + 8
+        visited_before = len(self.visited)
         obs,reward,terminated,truncated,info = super().step(action)
         # Recent repeats remain visible even when a new cell is discovered.
         # Old visits expire so occasional returns need not incur a penalty.
@@ -175,10 +188,15 @@ class RangeChargeEnv(ExplorationEnv):
         if low_before and not charged and not (terminated or truncated):
             cost_after, _ = self._known_return()
             reward += 0.02 * float(np.clip(cost_before-cost_after, -2, 2))
+        if self.robot.charges and len(self.visited) > visited_before:
+            reward += 0.03
         if self.robot.position != before:
             if self.robot.charges > 0: self.moves_after_charge += 1
             if at_station and self.left_station: self.returned = True
             if not at_station: self.left_station = True
+        if charged:
+            self.charge_visit_counts.append(len(self.visited)-self.last_charge_visits)
+            self.last_charge_visits = len(self.visited)
         if charged and self.returned:
             self.charged_after_return = True
             if charged_before == 0:
@@ -188,5 +206,6 @@ class RangeChargeEnv(ExplorationEnv):
                     charged_after_return=self.charged_after_return,
                     success_after_charge=info['is_success'] and self.robot.charges > 0,
                     moves_after_charge=self.moves_after_charge,
-                    charge_completed=charged)
+                    charge_completed=charged, new_cells_between_charges=list(self.charge_visit_counts),
+                    new_cells_since_charge=len(self.visited)-self.last_charge_visits)
         return obs,reward,terminated,truncated,info
