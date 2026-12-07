@@ -47,3 +47,55 @@ class RangeRobotEnv(RobotEnv):
         obs = super().observation()
         obs['forward_range'] = self.forward_range
         return obs
+
+
+class FullMapRobotEnv(RangeRobotEnv):
+    """Public topology, hidden exit identity, goal-independent battery."""
+    def reset(self, seed=None, maze=None, direction=None):
+        from .maze_generator import generate_maze
+        from .robot import inward_direction
+        from collections import deque
+        import random
+        if maze is None:
+            maze = generate_maze(self.config.size, self.config.algorithm, seed)
+            rng = random.Random(seed)
+            n = maze.size
+            ports = [maze.goal]
+            for x,y in [(k,0) for k in range(1,n-1)] + [(k,n-1) for k in range(1,n-1)] + [(0,k) for k in range(1,n-1)] + [(n-1,k) for k in range(1,n-1)]:
+                if (x,y) == maze.start or (x,y) == maze.goal: continue
+                dx = 1 if x == 0 else -1 if x == n-1 else 0
+                dy = 1 if y == 0 else -1 if y == n-1 else 0
+                if maze.is_open((x+dx,y+dy)):
+                    ports.append((x,y))
+            extras = ports[1:]
+            rng.shuffle(extras)
+            candidates = [ports[0]] + extras[:7]
+            for x,y in candidates: maze.grid[y][x] = 0
+            maze.goal = rng.choice(candidates)
+        obs = super().reset(seed=seed, maze=maze, direction=direction)
+        # Compute maximum round-trip cost to public boundary candidates, not the secret goal.
+        from .gym_v3 import energy_route
+        n = self.maze.size
+        candidates = [(x,y) for y in range(n) for x in range(n)
+                      if (x in (0,n-1) or y in (0,n-1)) and (x,y) != self.maze.start and self.maze.is_open((x,y))]
+        costs = []
+        for target in candidates:
+            out, actions = energy_route(self.maze, self.maze.start, self.direction, target)
+            d = self.direction
+            for action in actions:
+                if action == 1: d = (d-1)%4
+                elif action == 2: d = (d+1)%4
+            back, _ = energy_route(self.maze, target, d, self.maze.start)
+            costs.append(out+back)
+        import math
+        self.capacity_units = max(1, math.ceil(1.5*max(costs, default=2)))
+        self.energy_units = self.capacity_units
+        return self.observation()
+
+    def _observe(self):
+        new = super()._observe()
+        for y,row in enumerate(self.maze.grid):
+            for x,value in enumerate(row):
+                if self.memory[y][x] == UNKNOWN:
+                    self.memory[y][x] = value
+        return new
