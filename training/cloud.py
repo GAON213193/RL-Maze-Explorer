@@ -33,9 +33,10 @@ def gh(*args):
 def check_access():
     gh('auth', 'status', '--hostname', 'github.com')
     repo = json.loads(gh('api', f'repos/{REPO}'))
-    # Installation tokens may omit the user-specific permissions object.
-    # Actions requests contents:write; actual publishing still enforces it.
-    if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('GH_TOKEN') and repo.get('permissions') is None:
+    # Actions installation tokens do not reliably report user push permissions.
+    # Verify actual contents write access with an unreferenced Git blob.
+    if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('GH_TOKEN'):
+        api_json(f'repos/{REPO}/git/blobs', {'content': 'PPO Actions write access check', 'encoding': 'utf-8'})
         return
     if not repo.get('permissions', {}).get('push'):
         raise RuntimeError('GitHub account needs write access to ' + REPO)
