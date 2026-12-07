@@ -11,7 +11,7 @@ import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
 REPO = 'GAON213193/RL-Maze-Explorer'
-BRANCH = 'codex/browser-training-launcher'
+BRANCH = 'codex/robot-environment-foundation'
 MODEL_BRANCH = 'models'
 PREFIX = 'ppo-run-'
 
