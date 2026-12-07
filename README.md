@@ -2,7 +2,7 @@
 
 이 `models` 브랜치는 학습된 모델과 실험 기록을 확인하는 용도입니다. 실행 코드·EXE·Python 환경은 포함하지 않습니다.
 
-코드와 실행 프로그램: [codex/browser-training-launcher](https://github.com/GAON213193/RL-Maze-Explorer/tree/codex/browser-training-launcher)
+BAT 학습 코드: [codex/robot-environment-foundation](https://github.com/GAON213193/RL-Maze-Explorer/tree/codex/robot-environment-foundation)
 
 ## 확인한 모델
 
@@ -15,4 +15,4 @@
 
 각 폴더의 model.zip은 학습 가중치이고 config.json, metrics.json, CSV와 TXT는 설정·학습 기록입니다. 최신 코드는 앞으로 각 실행의 최근 체크포인트를 해당 폴더에 자동 반영합니다. 원본 체크포인트 이력은 [GitHub Releases](https://github.com/GAON213193/RL-Maze-Explorer/releases)에 보존합니다.
 
-로컬 이어 학습에 사용하려면 원하는 실행 폴더를 코드 폴더의 runs 아래에 복사한 뒤 웹에서 해당 모델을 선택하세요. 코드 전체를 models 브랜치에서 받을 필요는 없습니다.
+이어 학습은 BAT 코드 브랜치에서 `train_ppo_15x15.bat`의 1번을 선택합니다. 기존 Releases의 최신 v3 체크포인트를 사용합니다.
