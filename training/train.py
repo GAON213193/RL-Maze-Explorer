@@ -67,14 +67,33 @@ def main():
     env = make_env(config, PROFILE, lesson_probability)
     check_env(env, warn=True)
     env = Monitor(env, str(output / 'monitor.csv'), info_keywords=('is_success', 'turns'))
-    model = (PPO.load(args.resume / 'model.zip', env=env, device=args.device, custom_objects={'policy_class': ChargeMaskedPolicy})
-             if args.resume else PPO(ChargeMaskedPolicy, env, n_steps=128, batch_size=64,
+    model = PPO(ChargeMaskedPolicy, env, n_steps=128, batch_size=64,
                                      n_epochs=4, learning_rate=3e-4, ent_coef=0.02,
                                      policy_kwargs=dict(net_arch=dict(pi=[128, 128], vf=[128, 128])),
-                                     seed=args.seed, device=args.device, verbose=1))
+                                     seed=args.seed, device=args.device, verbose=1)
+    if args.resume:
+        old = PPO.load(args.resume / 'model.zip', device=args.device, custom_objects={'policy_class': ChargeMaskedPolicy})
+        if old.observation_space == model.observation_space:
+            model = PPO.load(args.resume / 'model.zip', env=env, device=args.device, custom_objects={'policy_class': ChargeMaskedPolicy})
+        else:
+            source = old.policy.state_dict()
+            target = model.policy.state_dict()
+            for key, value in source.items():
+                if key not in target: continue
+                if target[key].shape == value.shape:
+                    target[key] = value
+                elif key in ('mlp_extractor.policy_net.0.weight', 'mlp_extractor.value_net.0.weight'):
+                    # Dict keys are sorted: local, map, state. Preserve local/state columns.
+                    if value.shape[1] != 583: raise ValueError('Unexpected legacy input size')
+                    target[key].zero_()
+                    target[key][:,:567] = value[:,:567]
+                    target[key][:,-16:] = value[:,-16:]
+            model.policy.load_state_dict(target)
+            model.num_timesteps = old.num_timesteps
+            print('Migrated legacy policy weights; new map columns initialized to zero.')
     cloud_tag = 'ppo-v3-' + datetime.now().strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8] if args.cloud else None
     (output / 'config.json').write_text(json.dumps({'environment': asdict(config),
-        'reward_rule': 'rolling-heading-penalty-v2-practice-charge-v1',
+        'reward_rule': 'full-map-v5-post-charge-exploration', 'map_rule': 'public-topology-hidden-exit-v5', 'battery_rule': '1.5-max-public-roundtrip',
         'action_rule': 'charge-mask-at-most-50-v1', 'profile': PROFILE, 'lesson_probability': lesson_probability, 'cloud_tag': cloud_tag, 'seed': args.seed, 'requested_steps': args.steps, 'device': str(model.device),
         'resume': str(args.resume) if args.resume else None}, indent=2), encoding='utf-8')
     callback = Checkpoints(output, args.save_every, args.model_path, cloud_tag, args.stop_file)
