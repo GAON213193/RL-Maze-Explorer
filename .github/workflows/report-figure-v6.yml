@@ -38,6 +38,19 @@ jobs:
           from stable_baselines3 import PPO
           from environment.robot import Config
           from training.profiles import make_env
+          from environment.maze_generator import generate_maze, shortest_path
+          from environment.robot_v3 import ExplorationRobotV6
+          original_reset = ExplorationRobotV6.reset
+          def center_reset(self, seed=None, maze=None, direction=None):
+              if maze is None:
+                  maze = generate_maze(self.config.size, self.config.algorithm, seed)
+                  x,y = maze.start
+                  maze.grid[y][x] = 1
+                  maze.start = (15,15)
+                  assert maze.is_open(maze.start)
+                  assert shortest_path(maze)
+              return original_reset(self, seed=seed, maze=maze, direction=direction)
+          ExplorationRobotV6.reset = center_reset
           folder = download_latest(prefix='ppo-v6-')
           assert folder is not None
           saved = json.loads((folder/'config.json').read_text(encoding='utf-8'))
@@ -57,17 +70,19 @@ jobs:
                       yield c
                       yield from descendants(c)
               step = next(w for w in descendants(root) if isinstance(w, tk.Button) and w.cget('text') == '한 행동')
-              for i in range(160):
+              for i in range(350):
                   step.invoke()
               root.update()
               subprocess.run(['import','-window',str(root.winfo_id()),'report/figure5.png'],check=True)
               Path('report/checkpoint.txt').write_text(str(folder)+'\n'+str(saved),encoding='utf-8')
               root.destroy()
           tk.Tk.mainloop = capture
+          import sys
+          sys.argv = ['viewer', '--seed', '12346']
           viewer.main()
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: v6-report-figure
+          name: v6-report-figure-center
           path: report/
           if-no-files-found: error
