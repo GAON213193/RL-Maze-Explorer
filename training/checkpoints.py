@@ -33,7 +33,7 @@ class Checkpoints(BaseCallback):
     def _on_training_start(self):
         self.last_save = self.model.num_timesteps
         with (self.output / 'episodes.csv').open('w', newline='') as f:
-            csv.writer(f).writerow(['total_steps','reason','turns','success','battery_depleted','unique_cells','forward_moves','scenario','charges','returned_to_station','charged_after_return','success_after_charge','moves_after_charge'])
+            csv.writer(f).writerow(['total_steps','reason','turns','success','battery_depleted','unique_cells','forward_moves','scenario','charges','returned_to_station','charged_after_return','success_after_charge','moves_after_charge','new_cells_between_charges','new_cells_since_charge','min_return_margin','action_trace'])
 
     def _on_step(self):
         for action in self.locals['actions']:
@@ -65,7 +65,7 @@ class Checkpoints(BaseCallback):
                     csv.writer(f).writerow([self.model.num_timesteps, info.get('reason'), turns,
                                            int(success), int(depleted), info.get('unique_cells'), info.get('forward_moves'), scenario, info.get('charges',0),
                                            info.get('returned_to_station',False), info.get('charged_after_return',False),
-                                           info.get('success_after_charge',False), info.get('moves_after_charge',0)])
+                                           info.get('success_after_charge',False), info.get('moves_after_charge',0), json.dumps(info.get('new_cells_between_charges',[])), info.get('new_cells_since_charge'), info.get('min_return_margin'), json.dumps(info.get('action_trace',[]))])
         return self.stop_file is None or not self.stop_file.exists()
 
     def _on_rollout_start(self):
