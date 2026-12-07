@@ -38,3 +38,19 @@ class ChargeMaskedPolicy(MultiInputActorCriticPolicy):
     def get_distribution(self, obs):
         pi, _ = self._latents(obs)
         return self._distribution(obs, pi)
+
+
+from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
+from torch import nn
+
+class SensorMapExtractor(BaseFeaturesExtractor):
+    def __init__(self, observation_space):
+        super().__init__(observation_space, features_dim=567+128+16)
+        self.map_net = nn.Sequential(
+            nn.Conv2d(7, 16, 3, stride=2, padding=1), nn.ReLU(),
+            nn.Conv2d(16, 32, 3, stride=2, padding=1), nn.ReLU(),
+            nn.Conv2d(32, 32, 3, stride=2, padding=1), nn.ReLU(),
+            nn.Flatten(), nn.Linear(32*8*8,128), nn.ReLU())
+    def forward(self, observations):
+        grid = observations['map'].reshape(-1,64,64,7).permute(0,3,1,2)
+        return torch.cat((observations['local'], self.map_net(grid), observations['state']), dim=1)
