@@ -1,8 +1,8 @@
 # RL-Maze-Explorer
 
-## BAT 없이 브라우저에서 로컬 학습
+## Windows BAT 기반 학습
 
-Windows용 `RL-Maze-Explorer-Web-Windows.zip` 전체를 풀고 `RL-Maze-Explorer.exe`를 실행하면 브라우저에서 환경 준비, 크기별 새 학습·이어 학습, 모델 저장 후 중지를 사용할 수 있습니다. 계산은 해당 컴퓨터에서 수행합니다. 사용 방법은 [docs/DESKTOP.md](docs/DESKTOP.md)에 있습니다.
+웹/EXE 학습 개발은 중단합니다. 전체 ZIP을 풀고 `setup_windows.bat` 실행 후 `train_ppo_15x15.bat`에서 1번을 선택하면 기존 15×15 v3 학습을 이어갈 수 있습니다. 모델 기록은 [models 브랜치](https://github.com/GAON213193/RL-Maze-Explorer/tree/models)에, 체크포인트 이력은 Releases에 저장합니다.
 
 현재 기본 학습은 **64×64 v3**입니다. 가까운 3칸의 교차로 정보와 먼 직선 통로 길이를 구분하고, 충전은 2턴입니다.
 기존 v1/v2 모델은 보존하고 새 입력 구조로 학습합니다.
@@ -24,7 +24,7 @@ Windows용 `RL-Maze-Explorer-Web-Windows.zip` 전체를 풀고 `RL-Maze-Explorer
 
 **PPO 연결과 짧은 학습 테스트를 완료했습니다.**
 `train_ppo.bat`: GitHub 저장/이어 학습, `watch_ppo.bat`: 모델 재생, `sync_ppo.bat`: 미전송 백업 업로드.
-주 저장소는 GitHub Releases이며 루트의 ppo_v3_model.zip은 로컬 백업입니다. 직접 학습하는 방법과 검증 기록은
+체크포인트 이력은 GitHub Releases, 실행별 최신 모델과 기록은 models 브랜치에 저장하며 루트의 ppo_v3_model.zip은 로컬 백업입니다. 직접 학습하는 방법과 검증 기록은
 [docs/TRAINING.md](docs/TRAINING.md)를 참고하십시오. 탈출 성능 검증, 브라우저 추론 및 웹 편집 화면은 후속 작업입니다.
 
 ## 실행 (Python 3.10 이상)
