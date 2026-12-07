@@ -3,6 +3,7 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -32,6 +33,10 @@ def gh(*args):
 def check_access():
     gh('auth', 'status', '--hostname', 'github.com')
     repo = json.loads(gh('api', f'repos/{REPO}'))
+    # Installation tokens may omit the user-specific permissions object.
+    # Actions requests contents:write; actual publishing still enforces it.
+    if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('GH_TOKEN') and repo.get('permissions') is None:
+        return
     if not repo.get('permissions', {}).get('push'):
         raise RuntimeError('GitHub account needs write access to ' + REPO)
 
