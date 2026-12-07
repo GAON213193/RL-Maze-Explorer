@@ -1,0 +1,73 @@
+name: V6 report figure replay
+on:
+  push:
+    branches: [codex/final-v6]
+    paths: [.github/workflows/report-figure-v6.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/final-v6
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-rl.txt
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth python3-tk fonts-noto-cjk imagemagick
+      - name: Replay actual model and capture viewer
+        run: |
+          mkdir -p report
+          xvfb-run -a -s "-screen 0 1600x1000x24" python - <<'PY'
+          import json, subprocess, runpy
+          from pathlib import Path
+          import tkinter as tk
+          from training.cloud import download_latest
+          from training import viewer
+          from stable_baselines3 import PPO
+          from environment.robot import Config
+          from training.profiles import make_env
+          folder = download_latest(prefix='ppo-v6-')
+          assert folder is not None
+          saved = json.loads((folder/'config.json').read_text(encoding='utf-8'))
+          saved['environment']['size'] = 31
+          def load_session(model_path, config_path, seed, practice=False):
+              env = make_env(Config(**saved['environment']), saved['profile'], 0.0)
+              model = PPO.load(folder/'model.zip', env=env, device='cpu')
+              obs, _ = env.reset(seed=seed)
+              return model, env, obs
+          viewer.load_session = load_session
+          viewer.download_latest = lambda **kwargs: folder
+          original = tk.Tk.mainloop
+          def capture(root, *args, **kwargs):
+              root.update()
+              def descendants(w):
+                  for c in w.winfo_children():
+                      yield c
+                      yield from descendants(c)
+              step = next(w for w in descendants(root) if isinstance(w, tk.Button) and w.cget('text') == '한 행동')
+              for i in range(160):
+                  step.invoke()
+              root.update()
+              subprocess.run(['import','-window',str(root.winfo_id()),'report/figure5.png'],check=True)
+              Path('report/checkpoint.txt').write_text(str(folder)+'\n'+str(saved),encoding='utf-8')
+              root.destroy()
+          tk.Tk.mainloop = capture
+          viewer.main()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v6-report-figure
+          path: report/
+          if-no-files-found: error
